@@ -1,0 +1,222 @@
+import pygame
+import sys
+import textwrap
+
+pygame.init()
+
+# Screen
+WIDTH, HEIGHT = 1000, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Tourist Train Exploration Game")
+
+# Colors (Theme SAME)
+SKY_BLUE = (135, 206, 235)
+GRASS = (60, 179, 113)
+TRACK = (50, 50, 50)
+RED = (220, 50, 50)
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+YELLOW = (255, 215, 0)
+DARK_BOX = (25, 35, 70)
+ACCENT = (0, 191, 255)
+ORANGE = (255, 140, 0)
+INFO_BG = (255, 248, 220)
+BROWN = (139, 69, 19)
+BUILDING = (90, 90, 90)
+
+# Fonts
+font = pygame.font.SysFont("arial", 26)
+big_font = pygame.font.SysFont("arial", 42, bold=True)
+
+# Train (SAME)
+train = pygame.Rect(0, 350, 120, 60)
+train_speed = 2
+
+# Fast Delay (~1 sec)
+name_timer = 0
+SHOW_DELAY = 60
+
+# Stations (2 Stations)
+stations = [
+    {
+        "name": "Mumbai Station",
+        "x": 450,
+        "clue": "This place is a famous sea monument in Mumbai",
+        "question": "Is this Gateway of India? (1 = Yes, 2 = No)",
+        "answer": 1
+    },
+    {
+        "name": "Delhi Station",
+        "x": 850,
+        "clue": "This monument is made of red sandstone and located in Delhi",
+        "question": "Is this Red Fort? (1 = Yes, 2 = No)",
+        "answer": 1
+    }
+]
+
+current_station = 0
+stopped = False
+show_station_frame = False
+show_question = False
+game_over = False
+score = 0
+
+clock = pygame.time.Clock()
+
+# Background (SAME: Clouds + Buildings + Trees)
+def draw_background():
+    screen.fill(SKY_BLUE)
+
+    # Clouds
+    pygame.draw.circle(screen, WHITE, (150, 80), 30)
+    pygame.draw.circle(screen, WHITE, (190, 70), 35)
+    pygame.draw.circle(screen, WHITE, (230, 80), 30)
+
+    pygame.draw.circle(screen, WHITE, (700, 70), 25)
+    pygame.draw.circle(screen, WHITE, (730, 60), 30)
+    pygame.draw.circle(screen, WHITE, (760, 70), 25)
+
+    # Buildings
+    pygame.draw.rect(screen, BUILDING, (100, 250, 80, 150))
+    pygame.draw.rect(screen, BUILDING, (220, 230, 70, 170))
+    pygame.draw.rect(screen, BUILDING, (340, 260, 90, 140))
+
+    # Windows
+    for x in [110, 230, 350]:
+        for y in range(260, 380, 30):
+            pygame.draw.rect(screen, WHITE, (x, y, 10, 15))
+
+    # Trees
+    for x in [600, 720, 820]:
+        pygame.draw.rect(screen, BROWN, (x, 360, 15, 60))
+        pygame.draw.circle(screen, GRASS, (x + 7, 350), 30)
+
+    # Ground & Track
+    pygame.draw.rect(screen, GRASS, (0, 420, WIDTH, 180))
+    pygame.draw.rect(screen, TRACK, (0, 400, WIDTH, 10))
+
+# Train (SAME: Red engine + White carriage)
+def draw_train(rect):
+    pygame.draw.rect(screen, RED, rect)
+    pygame.draw.rect(screen, BLACK, (rect.x + 10, rect.y - 20, 40, 20))
+
+    pygame.draw.circle(screen, BLACK, (rect.x + 25, rect.y + 60), 10)
+    pygame.draw.circle(screen, BLACK, (rect.x + 95, rect.y + 60), 10)
+
+    # White carriage (front detection point)
+    carriage = pygame.Rect(rect.x + 130, rect.y, 100, 60)
+    pygame.draw.rect(screen, WHITE, carriage)
+    pygame.draw.rect(screen, BLACK, carriage, 2)
+
+    pygame.draw.circle(screen, BLACK, (carriage.x + 20, carriage.y + 60), 10)
+    pygame.draw.circle(screen, BLACK, (carriage.x + 80, carriage.y + 60), 10)
+
+    return carriage
+
+# Station + Question Frame (SAME)
+def draw_station_frame(station):
+    pygame.draw.rect(screen, DARK_BOX, (120, 50, 760, 330), border_radius=15)
+    pygame.draw.rect(screen, ACCENT, (120, 50, 760, 330), 4, border_radius=15)
+
+    # Yellow header (Station Name)
+    pygame.draw.rect(screen, YELLOW, (120, 50, 760, 60),
+                     border_top_left_radius=15, border_top_right_radius=15)
+
+    title = big_font.render(station["name"], True, BLACK)
+    screen.blit(title, (350, 65))
+
+    clue = font.render("Clue: " + station["clue"], True, WHITE)
+    screen.blit(clue, (160, 150))
+
+    question = font.render(station["question"], True, WHITE)
+    screen.blit(question, (160, 210))
+
+    hint = font.render("Press 1 = Yes   |   Press 2 = No", True, ACCENT)
+    screen.blit(hint, (160, 260))
+
+# Game Over Screen (NEW ONLY)
+def draw_game_over():
+    pygame.draw.rect(screen, DARK_BOX, (250, 150, 500, 250), border_radius=20)
+    pygame.draw.rect(screen, YELLOW, (250, 150, 500, 250), 5, border_radius=20)
+
+    over_text = big_font.render("GAME OVER", True, WHITE)
+    screen.blit(over_text, (370, 200))
+
+    score_text = font.render(f"Final Score: {score} / 2", True, WHITE)
+    screen.blit(score_text, (420, 270))
+
+# Game Loop
+while True:
+    draw_background()
+
+    # Draw all station poles (SAME)
+    for s in stations:
+        pygame.draw.rect(screen, BLACK, (s["x"], 330, 20, 90))
+
+    # Draw Train only if game not over
+    if not game_over:
+        carriage = draw_train(train)
+
+    # Show Score (NEW)
+    score_text = font.render("Score: " + str(score), True, WHITE)
+    screen.blit(score_text, (20, 20))
+
+    # Timer for popup
+    if show_station_frame and not show_question:
+        name_timer += 1
+        if name_timer >= SHOW_DELAY:
+            show_question = True
+
+    # Events
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+
+        # Answer Question
+        if show_question and event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_1:
+                if stations[current_station]["answer"] == 1:
+                    score += 1
+                show_question = False
+                stopped = False
+                show_station_frame = False
+                current_station += 1
+                name_timer = 0
+
+            elif event.key == pygame.K_2:
+                if stations[current_station]["answer"] == 2:
+                    score += 1
+                show_question = False
+                stopped = False
+                show_station_frame = False
+                current_station += 1
+                name_timer = 0
+
+    # Train Movement (SAME)
+    if not stopped and current_station < len(stations) and not game_over:
+        train.x += train_speed
+
+    # Stop when white carriage touches station line (SAME LOGIC)
+    if current_station < len(stations) and not game_over:
+        station_x = stations[current_station]["x"]
+        carriage_front = carriage.x + carriage.width
+
+        if carriage_front >= station_x and not stopped:
+            stopped = True
+            show_station_frame = True
+            name_timer = 0
+
+    # Show Station Frame
+    if show_station_frame and current_station < len(stations):
+        draw_station_frame(stations[current_station])
+
+    # GAME OVER after 2nd station (NEW)
+    if current_station >= len(stations):
+        game_over = True
+
+    if game_over:
+        draw_game_over()
+
+    pygame.display.update()
+    clock.tick(60)
